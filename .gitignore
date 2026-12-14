@@ -1,0 +1,6 @@
+**/.godot/
+**/__pycache__/
+win/
+*.pck
+*.exe
+shot*.png

@@ -3,12 +3,12 @@ from mathutils import Vector
 D=b.data; O=b.ops
 O.wm.read_factory_settings(use_empty=True)
 mats=[]
-for i,c in enumerate([(.025,.028,.04),(.11,.12,.15),(.55,.53,.49),(.95,.36,.006),(1,.42,.025),(.23,.24,.25)]):
+for i,c in enumerate([(.025,.028,.04),(.077,.086,.11),(.49,.48,.46),(.95,.36,.006),(1,.42,.025),(.23,.24,.25)]):
  a=D.materials.new(str(i));a.use_nodes=True
  p=a.node_tree.nodes.get('Principled BSDF')
  p.inputs['Base Color'].default_value=(*c,1);p.inputs['Metallic'].default_value=.58;p.inputs['Roughness'].default_value=.35
  if i==4:
-  p.inputs['Emission Color'].default_value=(*c,1);p.inputs['Emission Strength'].default_value=5
+  p.inputs['Emission Color'].default_value=(*c,1);p.inputs['Emission Strength'].default_value=2.3
  mats.append(a)
 def finish(a,c,r):
  a.data.materials.append(mats[c])
@@ -74,6 +74,24 @@ for side in [-1,1]:
  panel(side*2.1,4.27,1,.76,.045,.086,3,.01)
  for j in range(3):panel(side*(1.9+j*.21),4.3,.76,.045,.045,.38,0,.01)
 for j in range(5):panel(0,4-j*1.02,.428,4.88,.98,.05,1,.02)
+# Split side shields, a roof bridge, rear service access and segmented ramp.
+for side in [-1,1]:
+ for j in range(3):
+  y=-1.85+1.98*j
+  panel(side*5.87,y,3.15,.42,1.92,1.86,2 if j!=2 else 1,.048,.87).rotation_euler.y=-side*.33
+  panel(side*6.04,y,2.24,.27,1.75,.13,0,.026)
+  for n in [-1,1]:cyl(side*6.21,y+n*.66,2.51,.068,.07,0,8,m.pi/2)
+ bar((side*2.7,-.82,4.0),(side*2.09,-.82,5.08),.44,1)
+ panel(side*2.68,-4.41,3.81,1.48,2.54,1.73,5,.095,.8)
+ panel(side*2.68,-4.41,4.71,.19,2.06,.08,3,.015)
+ for n in range(4):panel(side*3.48,-5.51,1.12+n*.5,1.37,.17,.22,0,.025)
+ panel(side*3.55,5.74,.35,.8,1.74,.61,1,.075,.68,-.42)
+ panel(side*2.94,5.46,.395,.52,1.55,.09,0,.014,rot=-.098)
+ for n in range(4):panel(side*2.94,4.92+n*.39,.51-n*.038,.48,.16,.03,3,.01).rotation_euler.z=side*.51
+ panel(side*1.03,6,.305,2.01,2.7,.095,5,.02,rot=-.098)
+for n in range(5):panel(0,-5.94,3.02+n*.45,2.76,.14,.31,0,.035)
+panel(0,-4,6.12,2.99,2.82,.12,5,.04)
+panel(0,-4,6.2,2.02,.16,.07,0,.018)
 save('Factory')
 for k in range(3):
  a=k*m.tau/3;u=m.cos(a);v=m.sin(a)
@@ -92,13 +110,29 @@ for i in range(3):
   panel(u*.86,v*.86,5.56+j*.19,.12,.34,.075,4,.01).rotation_euler.z=a
  bar((u*.42,v*.42,7),(u*.42,v*.42,9.7-i*.59),.34,2 if i else 1)
  bar((u*.6,v*.6,7.53),(u*.6,v*.6,9.52-i*.59),.092,4 if i==0 else 0)
+for i in range(3):
+ a=i*m.tau/3;u=m.cos(a);v=m.sin(a)
+ for r,h in [(2.91,.73),(2.62,1.93),(1.24,5.04)]:
+  cyl(u*r,v*r,h,.31,.52,1,12,m.pi/2).rotation_euler.z=a+m.pi/2
+  cyl(u*r,v*r,h,.2,.56,5,12,m.pi/2).rotation_euler.z=a+m.pi/2
+ for j in [-1,1]:
+  bar((2.61*u-j*v*.19,2.61*v+j*u*.19,2.22),(1.47*u-j*v*.19,1.47*v+j*u*.19,4.53),.12,0)
+ panel(u*1.23,v*1.23,.51,.23,.5,.12,4,.02).rotation_euler.z=a
 save('Extractor')
-for z,r,h,c in [(.5,4,1,0),(1.2,3.6,.62,5),(3,2.5,4,1),(5,2.8,.52,0),(5.4,2.2,.3,4),(5.7,1.8,.35,1)]:
+for z,r,h,c in [(.5,4,1,0),(1.2,3.6,.62,5),(3,2.5,4,1),(5,2.8,.52,0),(5.4,2.2,.12,4),(5.7,1.8,.35,1)]:
  cyl(0,0,z,r,h,c,12)
 for i in range(12):
  a=i*m.pi/6
- for r,z,h,w,c in [(2.6,3,4,.82,2),(3.08,2.7,2.6,.18,4),(3.29,1,.98,.89,1)]:
+ for r,z,h,w,c in [(2.6,3,4,.82,2),(3.08,2.88,1.16,.11,4),(3.29,1,.98,.89,1)]:
   panel(m.sin(a)*r,m.cos(a)*r,z,w,.73,h,c,.05,.79).rotation_euler.z=-a
+ for j in range(4):
+  panel(m.sin(a)*3.02,m.cos(a)*3.02,3.76+j*.21,.64,.27,.12,0,.017).rotation_euler.z=-a
+ panel(m.sin(a)*3.2,m.cos(a)*3.2,1.92,.49,.8,1.07,5,.05,.79).rotation_euler.z=-a
+ panel(m.sin(a)*2.22,m.cos(a)*2.22,5.42,.77,1.05,.47,1,.06,.74).rotation_euler.z=-a
+ if i%3==0:bar((m.sin(a)*3.92,m.cos(a)*3.92,.39),(m.sin(a)*3.04,m.cos(a)*3.04,3.83),.54,2)
+cyl(0,0,5.91,1.42,.16,0,24)
+cyl(0,0,6.02,1.08,.14,5,12)
+cyl(0,0,6.13,.37,.11,3,12)
 save('Reactor')
 for name in ['Vanguard','Longbow','Bastion']:
  if name=='Bastion':
@@ -126,6 +160,21 @@ for name in ['Vanguard','Longbow','Bastion']:
   for i in range(6):
    a=i*m.pi/3
    bar((2.64*m.cos(a),2.64*m.sin(a),.3),(1.54*m.cos(a),1.54*m.sin(a),2.43),.68,2)
+ if name!='Bastion':
+  for side in [-1,1]:
+   for i in range(7):
+    y=-2.03+i*.67
+    cyl(side*2.01,y,.54,.243,.12,1,12,m.pi/2)
+    cyl(side*2.09,y,.54,.128,.07,5,8,m.pi/2)
+    panel(side*1.55,y,1.445,.75,.106,.064,0,.011)
+   for y in [-2.49,2.49]:
+    for j in range(4):panel(side*1.48,y,.29+j*.21,.83,.09,.11,1,.014)
+   panel(side*1.45,-2.56,1.1,.55,.09,.086,4,.015)
+ else:
+  for i in range(12):
+   a=i*m.pi/6
+   panel(2.58*m.cos(a),2.58*m.sin(a),.92,.9,.72,.44,1,.028,.8).rotation_euler.z=a
+   if i%2:panel(2.9*m.cos(a),2.9*m.sin(a),.96,.28,.53,.09,4,.015).rotation_euler.z=a
  save(name+'Base')
  panel(0,0,z,2.64,2.84,1.17,1,.1,.7,-.32)
  for s in [-1,1]:
@@ -149,4 +198,15 @@ for name in ['Vanguard','Longbow','Bastion']:
   rail(length+.04,length+.06,.17,4)
   if name=='Longbow':
    for j in range(5):rail(2.2+j*.45,2.36+j*.45,.49,0)
+ for side in [-1,1]:
+  for j in range(3):
+   y=-1.04+j*.88
+   panel(side*1.4,y,z+.13,.19,.84,.59,1,.032,.76,-.06).rotation_euler.y=-side*.24
+   panel(side*1.46,y,z+.17,.115,.61,.32,5 if j!=1 else 3,.018).rotation_euler.y=-side*.24
+  panel(side*1.,.51,z+.665,.41,.81,.065,5,.016)
+  for j in range(3):panel(side*1.,.34+j*.19,z+.71,.33,.06,.05,0,.009)
+  cyl(side*.78,-1.34,z+.73,.1,.23,0,8)
+  cyl(side*.78,-1.34,z+1.06,.027,.52,5,8)
+ panel(0,.35,z+.84,.67,.67,.25,0,.04,.79)
+ panel(0,.69,z+.85,.39,.066,.075,4,.015)
  save(name+'Head')

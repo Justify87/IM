@@ -49,7 +49,7 @@ func _ready():
  cam.far=2400
  var env=Environment.new()
  env.background_mode=Environment.BG_COLOR
- env.background_color=Color("de9576")
+ env.background_color=Color("97898b")
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("abb3cb")
  env.ambient_light_energy=.63

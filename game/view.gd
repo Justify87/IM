@@ -10,7 +10,11 @@ var music=.65
 var fx=.65
 var busy=0.
 var ambient_clock=0.
-var distant=false
+var last_combat=-100.
+var combat_mix=0.
+var gates={}
+var hums={}
+var voice_count=0
 var colors=[Color("5af4ff"),Color("ff513a")]
 var gold=Color("ffb448")
 var zoom=85.
@@ -36,7 +40,7 @@ func setup(m,t):
   ring.outer_radius=3
   light_mesh(self,ring,land.xyz(p,.25),gold)
 func sound(i,p=null):
- if fx<=0:return
+ if fx<=0 or (voice_count>=28 and i not in [5,7,8]) or voice_count>=34:return
  var a
  if p==null:a=AudioStreamPlayer.new()
  else:
@@ -48,7 +52,8 @@ func sound(i,p=null):
  a.stream=sounds[i]
  a.volume_db=linear_to_db(fx)- (3 if i==7 else (24 if i==9 else 12))
  add_child(a)
- a.finished.connect(a.queue_free)
+ voice_count+=1
+ a.finished.connect(func():voice_count-=1;a.queue_free())
  a.play()
 func light_mesh(parent,mesh,p,col):
  var a=MeshInstance3D.new()
@@ -62,12 +67,31 @@ func light_mesh(parent,mesh,p,col):
  parent.add_child(a)
  return a
 func fire(b):
+ var camera=get_viewport().get_camera_3d()
+ if camera and camera.is_position_in_frustum(land.xyz(b.from,3)):
+  last_combat=sim.time
  sound(5 if b.over else b.k,b.from)
  if effects.size()>95:return
  var a=light_mesh(self,SphereMesh.new(),land.xyz(b.from,3),Color("8effff") if b.over else [Color("81c6ff"),gold,Color("53f7cd"),Color("ff5533"),gold,gold,Color("cf8bff")][b.k])
  var actor=actors.get(b.source.id)
  if actor and actor.socket:a.position=actor.socket.global_position
+ if actor and not actor.socket:
+  var dir=Vector3(sin(b.source.aim),0,cos(b.source.aim))
+  a.position=land.xyz(b.from,[6.,2.,2.,4.7,0.,0.,3.8][b.k])-dir*[0.,1.,3.7,4.7,0.,0.,2.8][b.k]
+ if zoom<150 and effects.size()<32:
+  var power=OmniLight3D.new()
+  power.light_color=a.material_override.albedo_color
+  power.omni_range=10 if b.over else 4
+  power.light_energy=3 if b.over else 1.1
+  a.add_child(power)
  var w=.94 if b.over else .36 if b.k!=1 else .16
+ if b.over:
+  for i in 3:
+   var field=TorusMesh.new()
+   field.inner_radius=.92+i*.17
+   field.outer_radius=field.inner_radius+.055
+   var coil=light_mesh(a,field,Vector3(0,0,.28*i),Color("55e4ff"))
+   coil.rotation.x=PI*.5
  a.scale=Vector3(w,w,w*4)
  effects.append({node=a,start=a.position,shot=b})
 func impact(p,r):
@@ -137,6 +161,27 @@ func spawn(u):
  if u.k==1:
   for suffix in ["FL","FR","RL","RR"]:
    legs.append([body.find_child("Suspension_"+suffix,true,false),body.find_child("Steer_"+suffix,true,false),body.find_child("Contact_"+suffix,true,false),body.find_child("Wheel_"+suffix,true,false)])
+ if u.k==4:
+  var gate=MeshInstance3D.new()
+  gate.mesh=BoxMesh.new()
+  gate.mesh.size=Vector3(5.65,2.88,.18)
+  gate.position=Vector3(0,1.94,-4.33)
+  var metal=StandardMaterial3D.new()
+  metal.albedo_color=Color("343b44")
+  metal.metallic=.67
+  metal.roughness=.38
+  gate.material_override=metal
+  base.add_child(gate)
+  for i in 5:
+   var stripe=BoxMesh.new()
+   stripe.size=Vector3(4.95 if i==0 else .19,.045,.02)
+   light_mesh(gate,stripe,Vector3(0,.8-i*.33,-.105),colors[u.side] if i==0 else gold)
+  gates[u.id]=gate
+ if u.k in [5,7]:
+  var band=TorusMesh.new()
+  band.inner_radius=2.2 if u.k==5 else .46
+  band.outer_radius=band.inner_radius+.06
+  hums[u.id]=light_mesh(base,band,Vector3.UP*(5.32 if u.k==5 else 3.2),colors[u.side])
  actors[u.id]={walker=preload("res://gait.gd").new(body) if u.k==0 else null,prior=u.p,roll=0.,legs=legs,last=u.yaw,base=base,head=head,anim=anim,mark=mark,sleeves=sleeves,lamps=lamps,socket=body.find_child("MuzzleSocket",true,false)}
 func update(dt,selected,alpha=1.):
  ambient_clock-=dt
@@ -150,7 +195,9 @@ func update(dt,selected,alpha=1.):
    if d<best:nearest=unit;best=d
   if nearest:sound(9,nearest.p)
  busy=maxf(sim.heat,busy-dt*.42)
- var level=[.62,.65 if sim.income[0].x>12 else .12,.68 if sim.all.size()>38 or busy>2 else .05,.82 if busy>5 or sim.leaders[0].hp<1450 else 0.]
+ var local=sim.time-last_combat<4
+ combat_mix=move_toward(combat_mix,1. if local else .0,dt*(.6 if local else .16))
+ var level=[.62,.65 if sim.income[0].x>12 else .12,.68 if sim.all.size()>38 or busy>2 else .05,.82 if busy>5 or sim.leaders[0].hp<1450 else .46*combat_mix]
  if sim.result:level=[.3,1.,.5,0.] if sim.result=="VICTORY" else [.65,0.,0.,0.]
  for i in 4:
   var a=songs[i]
@@ -159,6 +206,8 @@ func update(dt,selected,alpha=1.):
   if not sim.all.has(id):
    actors[id].base.queue_free()
    actors.erase(id)
+   gates.erase(id)
+   hums.erase(id)
  for u in sim.all.values():
   if not actors.has(u.id):spawn(u)
   var a=actors[u.id]
@@ -168,13 +217,26 @@ func update(dt,selected,alpha=1.):
   var angle=lerp_angle(u.facing,u.yaw,alpha)
   b.position=land.xyz(p)
   b.rotation.y=angle
+  if u.k==4:
+   var gate=gates[u.id]
+   var open=u.left>0 and u.left<1.6
+   gate.scale.y=move_toward(gate.scale.y,.05 if open else 1.,dt*(1.3 if open else .68))
+   gate.position.y=3.38-1.44*gate.scale.y
+  if hums.has(u.id):
+   var band=hums[u.id]
+   band.visible=u.construct<=0
+   band.position.y=(5.32 if u.k==5 else 3.2)+sin(sim.time*3)*(.08 if u.k==5 else .42)
   if u.construct>0:b.position.y-=u.construct/sim.DELAY[u.k]*3
   a.mark.visible=u.id in selected
   if a.head:a.head.rotation.y=lerp_angle(u.turret,u.aim,alpha)-angle
+  if u.k in [2,3,6]:
+   var elapsed=sim.RATE[u.k]-u.cd
+   var kick=smoothstep(0,.06,elapsed)*(1-smoothstep(.08,.38,elapsed))
+   a.head.position=Vector3(sin(a.head.rotation.y),0,cos(a.head.rotation.y))*kick*.23
   if u.k==0:
-   a.walker.pose(b,land,dt)
-   if a.walker.landed and zoom<105:sound(9,p)
-   var since=sim.RATE[0]-u.cd
+   if dt>0 or a.walker.feet[0].lock==null:a.walker.pose(b,land,dt)
+   if dt>0 and a.walker.landed and zoom<105:sound(9,p)
+   var since=sim.RATE[0]-u.cd+alpha*.05
    var recoil=smoothstep(0,.07,since)*(1-smoothstep(.12,.63,since))
    for part in a.sleeves:part.position.z=recoil*.57
    for i in a.lamps.size():a.lamps[i].visible=i<a.lamps.size()*smoothstep(.65,1.35,since)
@@ -183,7 +245,7 @@ func update(dt,selected,alpha=1.):
    b.rotation.x=atan((land.height(p+f*2)-land.height(p-f*2))*.25)
    var right=-f.orthogonal()
    b.rotation.z=atan((land.height(p+right)-land.height(p-right))*.5)
-   if u.k==1:
+   if u.k==1 and dt>0:
     a.roll-=a.prior.distance_to(p)/.445
     a.prior=p
     var turn=clampf(angle_difference(a.last,angle)/maxf(dt,.001)*.068,-.47,.47)

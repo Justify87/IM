@@ -45,7 +45,7 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $lines -match 'SCRIPT ERROR:|^ERROR:|^FAIL ') { throw "Failed $Arguments" }
           }
           Invoke-GameCheck @('--editor','--quit')
-          foreach ($test in @('verify','contact_test','workflow','duel','stress')) {
+          foreach ($test in @('verify','route_test','formation_test','layout_test','contact_test','workflow','duel','stress')) {
             Invoke-GameCheck @('--script',"$test.gd")
           }
           New-Item -ItemType Directory win

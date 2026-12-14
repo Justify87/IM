@@ -366,10 +366,14 @@ func refresh():
  for unit in sim.all.values():
   if unit.side:continue
   if previous_hp.get(unit.id,unit.hp)>unit.hp and (sim.time>warning_until or unit.k==0):
+   if sim.time>=warning_until:game.v.sound(6)
    warning_until=sim.time+4.
    last_event=unit.p
    risk.text=sim.TITLE[unit.k]+" under attack   ›"
   previous_hp[unit.id]=unit.hp
+ if previous_hp.size()>sim.all.size()+32:
+  for id in previous_hp.keys():
+   if not sim.all.has(id):previous_hp.erase(id)
  risk.visible=warning_until>sim.time
  risk.position=Vector2(size.x*.5-100,90)
  radar.queue_redraw()
@@ -440,7 +444,7 @@ func key_event(e):
   if confirm:confirm=false
   elif page:set_page(0)
   elif game.mode!=-1:game.mode=-1
-  elif game.menu and game.started:game.menu=false
+  elif game.menu and game.started:game.menu=false;get_viewport().gui_release_focus()
   else:pause_game()
   return
  if game.menu or sim.result:

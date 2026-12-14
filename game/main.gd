@@ -127,19 +127,30 @@ func production(k):
   if not m.produce(k,0,factories()):note("No operational factory");return
  note(m.TITLE[k]+" queued")
 func order(p,kind,id=-1):
- var cols=ceili(sqrt(selected.size()))
+ var movable=selected.filter(func(n):return m.all.has(n) and m.all[n].k<4)
+ var factories_=selected.filter(func(n):return m.all.has(n) and m.all[n].k==4)
+ var cols=ceili(sqrt(movable.size()))
  var i=0
- for n in selected:
-  if not m.all.has(n):continue
+ var spacing=8.
+ movable.sort_custom(func(a,b):return m.all[a].p.y<m.all[b].p.y)
+ var ordered=[]
+ for row_start in range(0,movable.size(),maxi(cols,1)):
+  var line=movable.slice(row_start,row_start+cols)
+  line.sort_custom(func(a,b):return m.all[a].p.x<m.all[b].p.x)
+  ordered.append_array(line)
+ for n in ordered+factories_:
   var u=m.all[n]
-  var off=Vector2(i%cols-(cols-1)*.5,i/cols-floori((selected.size()-1)/cols)*.5)*5
-  if u.k>=4 and (u.k!=4 or kind in ["stop","hold"]):continue
-  var dest=p+(off if id==-1 and u.k!=4 else Vector2.ZERO)
-  if u.k<4 and Input.is_key_pressed(KEY_SHIFT) and u.path and kind in ["attack","move"]:
+  var off=Vector2.ZERO
+  if u.k<4:
+   off=Vector2(i%cols-(cols-1)*.5,i/cols-(ceili(float(movable.size())/cols)-1)*.5)*spacing
+  if u.k==4 and kind in ["stop","hold"]:continue
+  var dest=(p+off).clamp(Vector2(-316,-176),Vector2(316,176))
+  if u.k<4 and Input.is_key_pressed(KEY_SHIFT) and (u.path or u.focus!=-1) and kind in ["attack","move"]:
    u.backlog.append([dest,kind,id])
   else:
    u.backlog.clear()
    m.command(u,dest,kind,id)
+   if u.order=="blocked":continue
   i+=1
  note(kind.to_upper()+"   /   "+str(i) if i else "Select a mobile unit or factory")
  mode=-1

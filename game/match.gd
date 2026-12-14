@@ -91,6 +91,7 @@ func add(k,s,p):
  var u=Piece.new()
  serial+=1
  u.id=serial
+ u.scan=.05*((serial*7)%6) if k!=0 else 0.
  u.p=p
  u.k=k
  u.side=s
@@ -180,6 +181,17 @@ func factory(u,dt):
    u.queue.pop_front()
    u.left=0.
    return
+func corridor(start,end):
+ var n=ceili(start.distance_to(end)/1.5)
+ var prev=land.cell(start)
+ for i in range(1,n+1):
+  var cell=land.cell(start.lerp(end,float(i)/n))
+  if cell==prev:continue
+  if not land.passable(cell):return false
+  if prev.x!=cell.x and prev.y!=cell.y:
+   if not land.passable(Vector2i(prev.x,cell.y)) or not land.passable(Vector2i(cell.x,prev.y)):return false
+  prev=cell
+ return true
 func route(u):
  u.path.clear()
  var start=land.cell(u.p)
@@ -193,8 +205,23 @@ func route(u):
      var d=(Vector2(c)*4-u.goal).length()+.05*(Vector2(c)*4-u.p).length()
      if d<near:near=d;end=c
  if not land.passable(end) or not land.passable(start):return
- var path=land.nav.get_id_path(start,end,true)
- for i in range(1,path.size()):u.path.append(Vector2(path[i])*4)
+ var final=u.goal if land.cell(u.goal)==end else Vector2(end)*4
+ if corridor(u.p,final):
+  if u.p.distance_to(final)>.2:u.path.append(final)
+  return
+ var path=land.nav.get_id_path(start,end,false)
+ if path.is_empty():
+  u.order="blocked"
+  return
+ var here=0
+ var origin=u.p
+ while here+1<path.size():
+  var limit=mini(path.size()-1,here+16)
+  while limit>here+1 and not corridor(origin,Vector2(path[limit])*4):limit-=1
+  origin=Vector2(path[limit])*4
+  u.path.append(origin)
+  here=limit
+ if origin.distance_to(final)>.35:u.path.append(final)
 func command(u,p,mode,id=-1):
  if u.k==4:u.rally=p;return
  if u.k>=4:return
@@ -202,6 +229,7 @@ func command(u,p,mode,id=-1):
  u.order=mode
  u.retries=0
  u.focus=id
+ if id!=-1:u.scan=0.
  u.stuck=0
  u.path.clear()
  if mode not in ["hold","stop"]:route(u)
@@ -224,12 +252,23 @@ func target(u,dt):
  u.scan=.24+(u.id%6)*.02
  var best=null
  var score=INF
+ var candidates=[]
  for a in nearby(u.p,REACH[u.k]):
   if a.side==u.side or a.hp<=0:continue
   var d=u.p.distance_to(a.p)
   if d>REACH[u.k]:continue
   var v=d-(200 if a.id==u.focus else 0)-(10 if a.k==0 else 0)
-  if v<score and clear_line(u,a):best=a;score=v
+  candidates.append([v,a])
+  if v<score:best=a;score=v
+ # Most lines are clear. Trace the winning candidate first.
+ if best and not clear_line(u,best):
+  var occluded=best
+  best=null
+  score=INF
+  for candidate in candidates:
+   if candidate[1]!=occluded and candidate[0]<score and clear_line(u,candidate[1]):
+    best=candidate[1]
+    score=candidate[0]
  u.enemy=best.id if best else -1
  return best
 func move(u,dt):
@@ -266,8 +305,9 @@ func move(u,dt):
   u.p+=step
   u.speed=step.length()/dt
   if u.k!=0 and step:u.yaw=lerp_angle(u.yaw,atan2(-step.x,-step.y),minf(1,dt*(10 if u.k else 4)))
- u.stuck+=dt
- if u.p.distance_to(dest)<.85:
+ if step.dot(dir)>dt*SPEED[u.k]*.35:u.stuck=0.
+ else:u.stuck+=dt
+ if u.p.distance_to(dest)<(.46 if u.path.size()==1 else 1.45):
   u.path.pop_front()
   u.stuck=0
   u.retries=0
@@ -282,13 +322,16 @@ func move(u,dt):
    var occupied=[]
    var here=land.cell(u.p)
    for a in near:
-    if a==u or a.k>=4:continue
-    for cell in footprint(a.k,a.p):
+    if a==u or a.k>=4 or a.speed>.01:continue
+    for cell in [land.cell(a.p)]:
      if cell!=here and land.passable(cell):
       occupied.append(cell)
       land.nav.set_point_solid(cell)
    route(u)
    for cell in occupied:land.nav.set_point_solid(cell,false)
+   if not u.path and u.goal.distance_to(u.p)>5:
+    u.order="move" if u.order=="blocked" else u.order
+    route(u)
  if u.path.is_empty() and u.order=="move":u.order="hold"
 func hurt(a,d,attacker):
  if a.hp<=0:return

@@ -39,6 +39,7 @@ class Piece:
  var yaw=0.
  var aim=0.
  var speed=0.
+ var retries=0
  var stuck=0.
  var cells=[]
  var id:int
@@ -117,8 +118,12 @@ func build(k,s,p,preview=false):
  var link=false
  for a in all.values():
   var d=a.p.distance_to(p)
+  if a.k==4 and (a.p+Vector2(-12 if a.side else 12,0)).distance_to(p)<RAD[k]+3:return "Keep factory exit clear"
   if d<RAD[a.k]+RAD[k]+3:return "Occupied"
   if a.side==s and a.construct<=0 and d<90:link=true
+ if k==4:
+  var exit_cell=land.cell(p)+Vector2i(-3 if s else 3,0)
+  if not land.passable(exit_cell):return "Factory exit obstructed"
  if not link:return "Outside deployment radius (90 m)"
  for c in footprint(k,p):
   if not land.passable(c) or absf(land.height(Vector2(c)*4)-land.height(p))>1.3:return "Uneven or blocked"
@@ -136,7 +141,7 @@ func produce(k,s,selection):
  best.queue.append(k)
  return true
 func cancel(u,i):
- if i>=u.queue.size():return
+ if i<0 or i>=u.queue.size():return
  if i==0 and u.left>0:
   var k=u.queue[0]
   stock[u.side]+=Vector2(COST[k],POWER[k])
@@ -159,14 +164,15 @@ func factory(u,dt):
   u.left=DELAY[k]
  u.left=maxf(.001,u.left-dt)
  if u.left>.001:return
- for i in 48:
-  var p=u.p+Vector2.from_angle((u.rally-u.p).angle()+i*2.4)*(12+floori(i/12.)*4)
+ for i in [0,-1,1]:
+  var p=u.p+Vector2(-12 if u.side else 12,3*i)
   if not land.passable(land.cell(p)):continue
   var ok=true
   for a in nearby(p,10):
    if a.p.distance_to(p)<RAD[k]+RAD[a.k]+.6:ok=false;break
   if ok:
    var a=add(k,u.side,p)
+   a.before=u.p+Vector2(-7 if u.side else 7,3*i)
    trained[u.side]+=1
    index_unit(a)
    command(a,u.rally,"attack")
@@ -194,6 +200,7 @@ func command(u,p,mode,id=-1):
  if u.k>=4:return
  u.goal=p
  u.order=mode
+ u.retries=0
  u.focus=id
  u.stuck=0
  u.path.clear()
@@ -231,38 +238,57 @@ func move(u,dt):
  var dest=u.path[0]
  if not land.passable(land.cell(dest)):route(u);return
  var dir=u.p.direction_to(dest)
- var push=Vector2.ZERO
- for a in nearby(u.p,7):
-  if a==u or a.k>=4:continue
-  var diff=u.p-a.p
-  var r=RAD[u.k]+RAD[a.k]+.25
-  if diff.length()<r+2:
-   var tangent=dir.orthogonal()
-   var side=1 if diff.dot(tangent)>=0 else -1
-   push+=(diff.normalized()+tangent*side*.68)*(r+2-diff.length())*.69
- var step=(dir+push.limit_length(1.25)).normalized()*minf(SPEED[u.k]*dt,u.p.distance_to(dest))
- var heading=atan2(-step.x,-step.y)
+ # Retain forward progress when possible, and steer around settled neighbours.
+ var near=nearby(u.p,8)
+ var step=Vector2.ZERO
+ var radius=RAD[u.k]
+ var length=minf(SPEED[u.k]*dt,u.p.distance_to(dest))
+ var preference=1 if u.id%2 else -1
+ for angle in [0.,.42,-.42,.84,-.84,1.3,-1.3,1.64,-1.64]:
+  var trial=dir.rotated(angle*preference)*length
+  if not land.passable(land.cell(u.p+trial)):continue
+  var ok=true
+  for a in near:
+   if a==u or a.k>=4:continue
+   var delta=u.p-a.p
+   var safe=radius+RAD[a.k]
+   if (delta+trial).length_squared()<minf(safe*safe,delta.length_squared()-.00001):
+    ok=false
+    break
+  if ok:
+   step=trial
+   break
+ var heading=atan2(-step.x,-step.y) if step else u.yaw
  if u.k==0:
   u.yaw=rotate_toward(u.yaw,heading,dt*1.65)
-  if absf(angle_difference(u.yaw,heading))>.42:return
- for other in nearby(u.p,7):
-  if other==u or other.k>=4:continue
-  var gap=u.p-other.p
-  var safe=(RAD[u.k]+RAD[other.k])*.94
-  if (gap+step).length()<minf(safe,gap.length()):
-   var tangent=gap.normalized().orthogonal()
-   step=tangent*step.length()*(1 if tangent.dot(step)>=0 else -1)
+  if absf(angle_difference(u.yaw,heading))>.42:step=Vector2.ZERO
  if land.passable(land.cell(u.p+step)):
   u.p+=step
   u.speed=step.length()/dt
-  if u.k!=0:u.yaw=lerp_angle(u.yaw,atan2(-step.x,-step.y),minf(1,dt*(10 if u.k else 4)))
+  if u.k!=0 and step:u.yaw=lerp_angle(u.yaw,atan2(-step.x,-step.y),minf(1,dt*(10 if u.k else 4)))
  u.stuck+=dt
  if u.p.distance_to(dest)<.85:
   u.path.pop_front()
   u.stuck=0
- elif u.stuck>1.8:
+  u.retries=0
+ elif u.stuck>1.3+u.id%5*.08:
   u.stuck=0
-  route(u)
+  u.retries+=1
+  if u.retries>=4:
+   u.path.clear()
+   u.focus=-1
+   u.order="blocked"
+  else:
+   var occupied=[]
+   var here=land.cell(u.p)
+   for a in near:
+    if a==u or a.k>=4:continue
+    for cell in footprint(a.k,a.p):
+     if cell!=here and land.passable(cell):
+      occupied.append(cell)
+      land.nav.set_point_solid(cell)
+   route(u)
+   for cell in occupied:land.nav.set_point_solid(cell,false)
  if u.path.is_empty() and u.order=="move":u.order="hold"
 func hurt(a,d,attacker):
  if a.hp<=0:return
@@ -322,7 +348,7 @@ func tick(dt):
     u.goal=p
     route(u)
   if not a or u.order=="move" or (all.has(u.focus) and a.id!=u.focus):move(u,dt)
-  if u.path.is_empty() and not all.has(u.focus) and u.backlog:
+  if u.path.is_empty() and not all.has(u.focus) and u.backlog and u.order!="blocked":
    var next=u.backlog.pop_front()
    command(u,next[0],next[1],next[2])
   if not a:u.aim=lerp_angle(u.aim,u.yaw,dt*4)
@@ -345,12 +371,18 @@ func index_unit(u):
  if not bins.has(c):bins[c]=[]
  bins[c].append(u)
 func resolve():
- for u in leaders:
-  if u.hp<=0 and all.has(u.id):
+ var pending=leaders.filter(func(a):return a.hp<=0 and all.has(a.id))
+ var fired_ids=[]
+ while pending:
+  var u=pending.pop_front()
+  if u.id not in fired_ids:
+   fired_ids.append(u.id)
    blast.emit(u.p,53)
    for a in all.values():
     var d=u.p.distance_to(a.p)
-    if d<53:hurt(a,7200*(1-d/53),null)
+    if d<53:
+     hurt(a,7200*(1-d/53),null)
+     if a.k==0 and a.hp<=0 and a.id not in fired_ids:pending.append(a)
  for u in all.values():
   if u.hp>0:continue
   for c in u.cells:land.nav.set_point_solid(c,false)

@@ -73,6 +73,7 @@ func label(parent,value,col=LIGHT,sz=16):
 func button(parent,value,callback,tip="",on=false):
  var b=Button.new()
  b.text=value
+ b.focus_mode=Control.FOCUS_CLICK
  b.tooltip_text=tip
  b.add_theme_stylebox_override("normal",style(Color("245852") if on else Color("1b2b39"),ICE if on else Color("2c4353")))
  b.add_theme_stylebox_override("hover",style(Color("315165"),ICE))
@@ -155,6 +156,7 @@ func setup(g):
  menu_layer.color=Color("04101b8a")
  add_child(menu_layer)
  menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ apply_contrast()
  refresh()
 func save():
  settings.set_value("input","keys",keys)
@@ -319,7 +321,10 @@ func group(i):
 func refresh():
  var modal=game.menu or (sim.result!="" and game.finish_time>1.6)
  menu_layer.visible=modal
+ for child in get_children():
+  if child!=menu_layer and child!=risk:child.visible=not modal
  if modal:
+  risk.hide()
   var token=str([page,confirm,binding,sim.result,game.started,keys,game.speed,game.v.fx,game.v.music,contrast,game.sun.shadow_enabled,sim.pace,scale_ui,get_window().mode,get_viewport().msaa_3d])
   if sign_!=token:
    sign_=token
@@ -338,8 +343,9 @@ func refresh():
   build_context()
  bottom.reset_size()
  for i in 2:
-  stats[i].text="%d    +%d/s"%[sim.stock[0][i],sim.income[0][i]]
-  stats[i].tooltip_text="Spent in last 10 seconds: %d"%sim.expense(0)[i]
+  stats[i].text="%d   +%d  −%.1f/s"%[sim.stock[0][i],sim.income[0][i],sim.expense(0)[i]*.1]
+  stats[i].mouse_filter=Control.MOUSE_FILTER_STOP
+  stats[i].tooltip_text="Gross income per second and average spend. Paid over 10s: %d"%sim.expense(0)[i]
  stats[2].text="%02d:%02d"%[int(sim.time)/60,int(sim.time)%60]
  info.text="No selection"
  meter.visible=a!=null
@@ -369,6 +375,7 @@ func refresh():
  radar.queue_redraw()
 func map_input(e):
  if game.menu or sim.result:return
+ if not e is InputEventMouse:return
  var p=(e.position/radar.size-Vector2.ONE*.5)*game.t.HALF*2
  if e is InputEventMouseMotion:
   if e.button_mask&MOUSE_BUTTON_MASK_LEFT:game.focus=p;game.anchor=null
@@ -403,7 +410,7 @@ func option(k):
   "volume":game.speed=1.5 if game.speed==1 else 1.
   "pace":sim.pace=2.5 if sim.pace==1 else 1.
   "shadow":game.sun.shadow_enabled=not game.sun.shadow_enabled
-  "contrast":contrast=not contrast
+  "contrast":contrast=not contrast;apply_contrast()
   "aa":get_viewport().msaa_3d=Viewport.MSAA_DISABLED if get_viewport().msaa_3d else Viewport.MSAA_4X
   "scale":
    scale_ui=1.15 if scale_ui==1. else (.85 if scale_ui>1. else 1.)
@@ -482,6 +489,10 @@ func draw_menu():
  else:
   for line in ["Select with a click or drag. Double click selects visible peers.","Right click to move, attack an enemy or assign a rally point.","Hold Shift to queue orders or produce five vehicles.","Assign groups with Ctrl + digit. Press twice to center.","Scouts extend your build radius. Gold rings mark metal.","Use the Build tab for extractors, reactors and factories.","Production distributes new jobs by remaining time.","Pulse spends 150 energy. Keep clear of a fallen Commander.","Wheel zooms. Middle drag pans. Hold "+hotkey("Orbit")+" and drag to orbit."]:
    label(stack,line,DIM)
+func apply_contrast():
+ game.v.colors=[Color("88ffff"),Color("ffcc3b")] if contrast else [Color("5af4ff"),Color("ff513a")]
+ for node in get_children():
+  if node is PanelContainer:node.add_theme_stylebox_override("panel",style(Color("040809") if contrast else INK,Color.WHITE if contrast else Color("3c5664")))
 func invoke_play():
  game.action("play")
  get_viewport().gui_release_focus()

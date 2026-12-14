@@ -140,7 +140,7 @@ func spawn(u):
  actors[u.id]={walker=preload("res://gait.gd").new(body) if u.k==0 else null,prior=u.p,roll=0.,legs=legs,last=u.yaw,base=base,head=head,anim=anim,mark=mark,sleeves=sleeves,lamps=lamps,socket=body.find_child("MuzzleSocket",true,false)}
 func update(dt,selected,alpha=1.):
  ambient_clock-=dt
- if ambient_clock<=0 and dt>0 and zoom<120:
+ if dt>0 and ambient_clock<=0 and dt>0 and zoom<120:
   ambient_clock=.72
   var nearest=null
   var best=zoom*1.35

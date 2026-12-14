@@ -78,17 +78,26 @@ func _ready():
  if OS.get_cmdline_user_args().has("validation"):
   call_deferred("validate_export")
 func validate_export():
+ set_process(false)
  action("play")
  action("fac")
  production(3)
  action("cmd")
- order(Vector2(248,0),"attack")
- for j in 3600:
-  _process(.1)
-  if j%30==0:await get_tree().process_frame
+ order(Vector2(-224,60),"attack")
+ for j in 12000:
+  m.tick(.05)
+  if not m.result:m.ai(1)
+  if j%10==0 or m.result:
+   selected=selected.filter(func(id):return m.all.has(id))
+   v.update(.05,selected)
+   ui.refresh()
+  if j%200==0:await get_tree().process_frame
   if m.result:break
  print("Pack validation | ",m.time," | ",m.result," | actors ",v.actors.size())
- shutdown()
+ closing=true
+ v.stop_audio()
+ await get_tree().create_timer(.4).timeout
+ get_tree().quit(0 if m.result else 1)
 func camera():
  var a=lerpf(.54,PI*.499,smoothstep(18,390,distance))
  var center=t.xyz(focus,3.8*(1-smoothstep(20,65,distance)))
@@ -145,8 +154,8 @@ func site(p):
 func action(s):
  var c=m.leaders[0]
  match s:
-  "play":menu=false;started=true
-  "restart":get_tree().reload_current_scene()
+  "play":menu=false;started=true;get_viewport().gui_release_focus()
+  "restart":ui.restart()
   "quit":shutdown()
   "stop":order(Vector2.ZERO,"stop")
   "undo":
@@ -155,7 +164,7 @@ func action(s):
   "menu":menu=true
   "auto":c.auto=not c.auto
   "over":c.manual=not c.manual;note("Pulse armed • requires 150 energy and a target" if c.manual else "Manual request withdrawn")
-  "cmd":selected=[1];focus=c.p;anchor=null
+  "cmd":selected=[1];focus=c.p;anchor=null;wanted=minf(wanted,90)
   "fac":
    selected=[]
    for u in m.all.values():
@@ -254,6 +263,7 @@ func _process(dt):
   if m.result:v.sound(7)
   selected=selected.filter(func(id):return m.all.has(id))
   var keys=ui.keys
+  for key in groups.keys():groups[key]=groups[key].filter(func(id):return m.all.has(id))
   var pan=Vector2(int(Input.is_key_pressed(keys.Right))-int(Input.is_key_pressed(keys.Left)),int(Input.is_key_pressed(keys.Down))-int(Input.is_key_pressed(keys.Up))).limit_length()
   if drag!=null and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):drag=null
   if pan.length():anchor=null;focus+=pan.rotated(-orbit)*dt*distance*.65*speed

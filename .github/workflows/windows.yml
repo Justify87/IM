@@ -1,0 +1,63 @@
+name: Windows skirmish
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['game/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify official Godot 4.8 binaries
+        shell: pwsh
+        run: |
+          $prefix = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_'
+          function Get-VerifiedArchive($Name, $Digest) {
+            curl.exe --retry 3 -fsSL "$prefix$Name" -o "$env:RUNNER_TEMP\$Name"
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$env:RUNNER_TEMP\$Name" -Algorithm SHA512).Hash -ne $Digest) { throw "Unverified $Name" }
+          }
+          Get-VerifiedArchive 'win64.exe.zip' '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a'
+          Expand-Archive "$env:RUNNER_TEMP\win64.exe.zip" "$env:RUNNER_TEMP\engine"
+          Get-VerifiedArchive 'export_templates.tpz' '1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307'
+          $target = "$env:APPDATA\Godot\export_templates\4.8.stable"
+          New-Item -ItemType Directory -Force $target
+          $zip = [IO.Compression.ZipFile]::OpenRead("$env:RUNNER_TEMP\export_templates.tpz")
+          foreach ($file in @('windows_release_x86_64.exe','windows_release_x86_64_console.exe')) {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("templates/$file"),"$target\$file",$true)
+          }
+          $zip.Dispose()
+      - name: Run checks and execute exported Windows application
+        shell: pwsh
+        run: |
+          $engine = (Get-ChildItem "$env:RUNNER_TEMP\engine\*console.exe").FullName
+          function Invoke-GameCheck([string[]]$Arguments) {
+            $lines = & $engine --headless --path game @Arguments 2>&1
+            $lines | Write-Output
+            if ($LASTEXITCODE -ne 0 -or $lines -match 'SCRIPT ERROR:|^ERROR:|^FAIL ') { throw "Failed $Arguments" }
+          }
+          Invoke-GameCheck @('--editor','--quit')
+          foreach ($test in @('verify','contact_test','workflow','duel','stress')) {
+            Invoke-GameCheck @('--script',"$test.gd")
+          }
+          New-Item -ItemType Directory win
+          Invoke-GameCheck @('--export-release','Windows Desktop','../win/IronMeridian.exe')
+          Copy-Item *Godot.txt,README.md win/
+          $log = "$env:RUNNER_TEMP\match.log"
+          $process = Start-Process .\win\IronMeridian.exe -ArgumentList @('--headless','--log-file',$log,'--','validation') -PassThru -Wait
+          $lines = Get-Content $log
+          $lines | Write-Output
+          if ($process.ExitCode -ne 0 -or $lines -match 'SCRIPT ERROR:|^ERROR:' -or -not ($lines -match 'Pack validation .* (VICTORY|DEFEAT|DRAW)')) { throw 'Windows skirmish failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iron-Meridian-Windows-x64
+          retention-days: 2
+          path: win/

@@ -10,6 +10,7 @@ func inspect_ui(tag):
  if DisplayServer.get_name()!="headless":
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("res://")+"../QA/"+tag+".jpg",.94)
+ if game.menu:return
  var r=game.ui.bottom.get_global_rect()
  check(r.position.x>=0 and r.position.y>=0 and r.end.x<game.ui.radar.global_position.x,tag+" layout")
 func run():

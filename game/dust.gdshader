@@ -6,10 +6,17 @@ float n(vec2 v){vec2 i=floor(v);vec2 t=fract(v);t=t*t*(3.-2.*t);return mix(mix(h
 void vertex(){p=VERTEX;up=NORMAL.y;}
 void fragment(){
  vec2 q=p.xz+vec2(.4,.8)*p.y;
- float f=n(q*.035)*.42+n(q*.19)*.23+n(q*.67)*.14+n(q*3.)*.09+n(q*25.)*.12;
- float s=smoothstep(.57,.98,up);
- vec3 rock=vec3(.231,.063,.032)*(.8+.24*n(vec2(p.y*2.,p.x*.1)));
- vec3 dune=mix(vec3(.34,.079,.036),vec3(.69,.235,.093),f);
- ALBEDO=mix(rock,dune,s)*(.73+.52*f);
- ROUGHNESS=.94;
+ float drift=n(q*.029);
+ float detail=n(q*.32);
+ float f=drift*.43+n(q*.16)*.22+detail*.16+n(q*2.7)*.11+n(q*23.)*.08;
+ float cap=smoothstep(.57,.98,up);
+ float bedding=p.y+.33*detail+.83*drift;
+ float layer=.80+.22*n(vec2(bedding*1.76,p.x*.09))+.10*n(vec2(bedding*7.0,p.z*.18));
+ vec3 rock=mix(vec3(.185,.049,.028),vec3(.41,.102,.049),detail)*layer;
+ vec3 dune=mix(vec3(.294,.059,.028),vec3(.61,.195,.079),f);
+ float seam=abs(n(q*.1+drift*.34)-.5);
+ float vein=(1.-smoothstep(.0,.012+fwidth(seam),seam))*smoothstep(.49,.76,drift);
+ float wind=n(q*vec2(.21,1.3)+detail*1.2);
+ ALBEDO=mix(rock,dune,cap)*(.79+.4*f+.065*wind-.16*vein);
+ ROUGHNESS=.89+.09*f;
 }

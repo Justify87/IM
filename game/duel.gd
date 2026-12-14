@@ -14,4 +14,4 @@ func _initialize():
   if i%1200==0:print(m.time," ",m.all.size()," ",m.wave)
  print(m.result," ",m.time," peak ",peak)
  t.free()
- quit()
+ quit(0 if m.result else 1)

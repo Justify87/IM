@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource path="res://main.gd" type="Script" id="1"]
+[node name="Meridian" type="Node3D"]
+script = ExtResource("1")

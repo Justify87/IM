@@ -25,3 +25,14 @@ Ship the EXE, PCK and both Godot notices together. No Blender or Python dependen
 The five supplied Iron Meridian concept images define the shapes and the Martian palette. Other RTS games inform mechanics only. Commander and Scout are the owner's previously authored project GLBs. Other meshes, procedural surface channels, terrain and music are generated specifically for the project. No third-party game assets are included. Godot notices are in LICENSE-Godot.txt and COPYRIGHT-Godot.txt.
 
 See PLAN.md for scope. A plan item is not evidence that a test passed.
+
+## Gameplay and inspection
+
+![Operations console](QA/production.jpg)
+
+- [Engineering review, reproducible tests and remaining gaps](QA/Review.md)
+- [Commander walk and firing clip](QA/Commander.mp4)
+- [All eight roles in four views](QA/Studio.jpg)
+- [Windows builds](https://github.com/Justify87/IM/actions/workflows/windows.yml)
+
+Windows artifacts expire after two days. The workflow can also be started manually. It uses one Windows runner and validates the exported application headlessly.

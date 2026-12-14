@@ -1,0 +1,68 @@
+=== contact_test.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+30 Hz, contacts 67 max support error 0.00007693699445 penetration 0.00002063713032
+60 Hz, contacts 71 max support error 0.00007982306852 penetration 0.00002339984167
+120 Hz, contacts 71 max support error 0.00009862596926 penetration 0.00002782263323
+=== duel.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+0.05 20 [0, 0]
+60.0499999999987 49 [1, 1]
+120.049999999995 79 [2, 2]
+180.050000000007 96 [5, 6]
+240.05000000002 112 [7, 11]
+300.050000000034 98 [7, 17]
+DEFEAT 320.300000000039 peak 114
+=== formation_test.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+side -1 lane -1 reached 12 / 12 at 48.7999999999994
+side -1 lane 1 reached 12 / 12 at 47.2999999999995
+side 1 lane -1 reached 12 / 12 at 49.3999999999993
+side 1 lane 1 reached 12 / 12 at 47.3999999999994
+=== layout_test.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+105 layouts, 0 failures
+=== route_test.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+corridor -17 metres [288.166520595551, 288.166520595551]
+corridor 17 metres [288.166520595551, 288.166520595551]
+(288.0, -32.0) metres [43.5979790687561, 43.5979790687561]
+(220.0, 60.0) metres [76.5685415267944, 76.5685415267944]
+(220.0, -56.0) metres [72.5685415267944, 72.5685415267944]
+(136.0, 56.0) metres [147.195958137512, 147.195958137512]
+(136.0, -56.0) metres [147.195958137512, 147.195958137512]
+Failures 0
+=== stress.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+313
+227 300 ticks ms 4352
+=== verify.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Route leg -17 66
+Route leg 17 66
+Refund / routes / draw OK
+=== workflow.final ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS commander layout
+PASS build layout
+PASS work balance
+PASS production layout
+PASS in-progress job locked
+PASS refund exact
+PASS extractor on deposit
+PASS construction cancel once
+PASS cease fire
+PASS hold
+PASS pulse cancellation
+PASS strategic layout
+=== pack_final.log ===
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Pack validation | 219.250000000016 | DEFEAT | actors 50

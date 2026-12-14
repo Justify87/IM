@@ -4,3 +4,5 @@ win/
 *.pck
 *.exe
 shot*.png
+frames/
+renders/
